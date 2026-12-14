@@ -61,7 +61,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{
     <h3>投稿する</h3>
     <ul>
       <li>品種・商品名は、売られていた名前で検索してください。見つからない名前もそのまま使えます。</li>
-      <li>「Xに投稿」を押すと、画像を渡せる環境では共有シートが開くのでXを選んでください。本文が入っていない時は貼り付けてください（自動でコピーしてあります）。画像を渡せない環境では、本文だけでXの投稿画面が開きます。</li>
+      <li>「Xに投稿」を押すと、画像を渡せる環境では共有シートが開くのでXを選んでください。本文が入っていない時は「本文をコピー」を押して貼り付けてください。画像を渡せない環境では、本文だけでXの投稿画面が開きます。</li>
       <li>感想が長い時、本文にはXの文字数制限で途中まで入ります。画像には全文が入ります。</li>
       <li>「〇〇会」などの追加タグは、本文の上のタグをタップすると付ける・外すを切り替えられます。「編集」から登録・削除ができます。</li>
       <li>「ポストにぶら下げる」をオンにしてポストのURLを貼ると、そのポストへの返信として投稿します。返信では画像を自動で付けられないので、「画像を保存」した画像を投稿画面で添付してください。</li>
@@ -144,8 +144,9 @@ pre.txt{white-space:pre-wrap;background:var(--card);border:1.5px dashed var(--li
 .ct{margin:2px 0 10px}.tg{min-height:40px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);font-size:15px;color:var(--sub)}.tg[aria-pressed=true]{background:var(--or);border-color:var(--or);color:#fff;font-weight:700}.tg.add{border-style:dashed}
 #rpUrl{width:100%;min-height:48px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);padding:8px 12px}#rpNote:empty{display:none}#rpNote{margin-top:6px}#rpNote.warn{color:#c0392b}
 .tmrow{margin:12px 0 6px}.tmrow input{width:100%;min-height:48px;border:1.5px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--card)}
-.tml{list-style:none;padding:0;margin:8px 0 0}.tml li{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}.tml li span{flex:1;font-weight:700;overflow-wrap:anywhere}.tml li.none{color:var(--sub);border:0}.btn.sm{min-height:40px;padding:0 14px;font-size:14px}
+.tml{list-style:none;padding:0;margin:8px 0 0}.tml li{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}.tml li span{flex:1;font-weight:700;overflow-wrap:anywhere}.tml li.none{color:var(--sub);border:0}.btn.sm,.ov .tml .btn{width:auto;flex:none;min-height:40px;padding:0 14px;font-size:14px}.tmrow .btn{width:auto}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:20;background:#2a1d12;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;max-width:90vw}
+pre.txt.wait{color:var(--sub);text-align:center;padding:18px 12px}.btn:disabled,.btn.off{opacity:.45;pointer-events:none}
 .step{font-size:19px;font-weight:800;margin:34px 0 12px;padding-top:22px;border-top:1.5px solid var(--line)}
 </style>
 <section id="pPost">
@@ -175,6 +176,7 @@ pre.txt{white-space:pre-wrap;background:var(--card);border:1.5px dashed var(--li
     <img id="cardImg" alt="評価カードのプレビュー">
     <button class="btn sec mini" id="save">画像を保存</button>
   </div>
+  </div>
   <div class="f"><span class="lab">投稿される本文</span>
     <label class="chk opt"><input type="checkbox" id="cmIn" checked>感想を入れる</label>
     <div class="qchips ct" id="ctags"></div>
@@ -189,7 +191,6 @@ pre.txt{white-space:pre-wrap;background:var(--card);border:1.5px dashed var(--li
     <a class="btn pri" id="share" href="#" target="_blank" rel="noopener">Xに投稿</a>
   </div>
   <p class="msg" id="msg" role="status"></p>
-  </div>
 </section>
 
 <section id="pView" class="hide">
@@ -374,7 +375,8 @@ function text(){
 function update(){
   const ok=!!st.t;
   $('empty').classList.toggle('hide',ok);$('done').classList.toggle('hide',!ok);
-  if(!ok){$('cmCount').textContent=`${$('cm').value.length}/300字`;return}
+  $('txt').classList.toggle('wait',!ok);$('copy').disabled=!ok;$('share').classList.toggle('off',!ok);
+  if(!ok){$('cmCount').textContent=`${$('cm').value.length}/300字`;$('txt').textContent='果物の名前を選ぶと、ここに本文ができます。';$('share').removeAttribute('href');return}
   const t=text();$('txt').textContent=t;
   $('cmCount').textContent=`${$('cm').value.length}/300字`+(cut?'　※本文にはXの文字数制限で途中まで入ります（画像には全文）':'');
   $('share').href='https://x.com/intent/tweet?text='+encodeURIComponent(t)+(replying()?'&in_reply_to='+replyId():'');
@@ -396,6 +398,8 @@ $('ph').onchange=e=>{
 };
 $('phDel').onclick=()=>{if(photo)URL.revokeObjectURL(photo.src);photo=null;$('ph').value='';$('phDel').classList.add('hide');$('phLbl').classList.remove('on');$('phLbl').textContent='写真を選ぶ';draw()};
 function lines(c,s,w){const out=[];for(const para of s.split('\n')){let line='';for(const ch of para){if(c.measureText(line+ch).width>w){out.push(line);line=ch}else line+=ch}out.push(line)}return out}
+// 保存・共有する画像のファイル名: くだもの帳_紅まどんな_20261214.png
+function fileName(){const d=($('dt').value||'').replace(/-/g,''),n=tagOf(pName());return ['くだもの帳',n,d].filter(Boolean).join('_')+'.png'}
 function draw(){
   if(!st.t)return;
   // 1色の背景に、名前・品種・総合 → 写真 → 感想 → 評価軸 → タグと日付。すべて同じ左右の余白にそろえる
@@ -442,7 +446,7 @@ function draw(){
   // タグ（左下）と日付（右下）
   c.fillStyle=SUBC;c.font=`500 30px ${F}`;c.fillText('#'+SERVICE_TAG,X,yTag);
   if(d){c.fillStyle=SUBC;c.font=`500 34px ${F}`;c.textAlign='right';c.fillText(d,R,yTag);c.textAlign='left'}
-  cv.toBlob(b=>{if(!b)return;file=new File([b],'review.png',{type:'image/png'});const u=URL.createObjectURL(b),img=$('cardImg'),old=img.src;img.src=u;if(old.startsWith('blob:'))URL.revokeObjectURL(old)},'image/png');
+  cv.toBlob(b=>{if(!b)return;file=new File([b],fileName(),{type:'image/png'});const u=URL.createObjectURL(b),img=$('cardImg'),old=img.src;img.src=u;if(old.startsWith('blob:'))URL.revokeObjectURL(old)},'image/png');
 }
 
 // ----- 共有 -----
@@ -454,11 +458,10 @@ $('copy').onclick=()=>{try{navigator.clipboard.writeText(text()).then(()=>cpDone
 // Xに投稿: 画像を渡せる環境なら共有シート（画像＋本文）、できなければXの投稿画面を本文だけで開く（リンクの通常動作）
 $('share').onclick=e=>{
   const t=text();
-  try{navigator.clipboard.writeText(t).catch(()=>{})}catch(err){}  // 本文が落ちた時の保険
   if(replying()){msg('返信として投稿画面を開きます。画像は「画像を保存」してから添付してください');return}   // 返信は共有シートでは指定できないのでリンクで開く
   if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
     e.preventDefault();
-    navigator.share({files:[file],text:t}).then(()=>msg('本文が入っていなければ貼り付けてください（コピー済み）')).catch(err=>{if(err.name!=='AbortError')msg('共有できませんでした：'+err.message)});
+    navigator.share({files:[file],text:t}).then(()=>msg('本文が入っていなければ「本文をコピー」から貼り付けてください')).catch(err=>{if(err.name!=='AbortError')msg('共有できませんでした：'+err.message)});
   }else msg('画像は添付されません。必要なら「画像を保存」してから投稿画面で添付してください');
 };
 
@@ -502,7 +505,7 @@ $('tmList').addEventListener('click',e=>{
 }
 
 // ===== 返信先（ぶら下げる先のポスト）: この端末に保存 =====
-let reply=LS.get('fr_reply',{on:false,url:''});
+let reply=LS.get('fr_reply',{on:false,url:''});if(!reply.url)reply.on=false;   // URLが空ならオフ
 const replyId=()=>{const m=(reply.url||'').match(/status(?:es)?\/(\d{5,25})/)||(reply.url||'').match(/^\s*(\d{5,25})\s*$/);return m?m[1]:''};
 function renderReply(){
   $('rpOn').checked=reply.on;$('rpBox').classList.toggle('hide',!reply.on);
@@ -511,8 +514,9 @@ function renderReply(){
   $('rpNote').textContent=!reply.on?'':!reply.url?'ぶら下げたいポストのURLを貼り付けてください':!id?'ポストのURLとして読み取れませんでした':'返信では画像を自動で付けられません。「画像を保存」した画像を、投稿画面で添付してください。';
   $('rpNote').classList.toggle('warn',reply.on&&!!reply.url&&!id);
 }
-$('rpOn').onchange=()=>{reply.on=$('rpOn').checked;LS.set('fr_reply',reply);renderReply();update()};
+$('rpOn').onchange=()=>{reply.on=$('rpOn').checked;LS.set('fr_reply',reply);renderReply();update();if(reply.on&&!reply.url)$('rpUrl').focus()};
 $('rpUrl').oninput=()=>{reply.url=$('rpUrl').value.trim();LS.set('fr_reply',reply);renderReply();update()};
+$('rpUrl').addEventListener('blur',()=>{if(!reply.url&&reply.on){reply.on=false;LS.set('fr_reply',reply);renderReply();update()}});   // 空のまま離れたらオフ
 const replying=()=>reply.on&&!!replyId();
 function toast(s){const t=$('toast');t.textContent=s;t.classList.remove('hide');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.add('hide'),3500)}
 renderCt();renderReply();
