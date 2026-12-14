@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>くだもの帳</title>
+<meta name="claude:search" content="くだもの帳は、食べた果物の記録を品種名で検索して選び、食べた日と感想を書いて決まった評価軸で点数を付け、写真も入れられる評価カード画像と本文・ハッシュタグを作ってXに共有するテスト用ページ。保存はせず、閲覧は果物の種類や品種のハッシュタグを組み合わせたXの検索リンクで行う。スマホ向けの入力フォームとカード画像プレビュー。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+<style>
+/* VOICE: 軽やかで実用的、店頭のプライスカードのような親しみ
+   IDEA: 青果店の手書きPOP。選ぶとその場でカードが描き上がる
+   PICTURE: 入力に連動して描かれる評価カード画像そのもの
+   COLOUR and TYPE: 柑橘のオレンジを主、葉の緑を補助。画面は端末標準のゴシック、カード画像だけM PLUS Rounded
+   LAYOUT: スマホ1カラム。タブ→カード→入力→共有ボタン */
+:root{color-scheme:light;--bg:light-dark(#fffaf2,#1b1612);--card:light-dark(#ffffff,#26201b);--ink:light-dark(#2a1d12,#f6ecdf);--sub:light-dark(#7a6656,#bba897);--line:light-dark(#efe2d2,#3a3029);--or:#f08a12;--orD:light-dark(#c96a00,#ffad4a);--gr:light-dark(#2f7d3a,#7cc788)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:560px;margin:0 auto;padding:16px max(4vw,14px) 48px}
+h1{font-size:22px;line-height:1.2;margin:4px 0 2px;font-weight:800}
+.note{font-size:13px;color:var(--sub);margin:0}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
+button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<style>
+.tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--line);border-radius:999px;padding:4px;margin:14px 0}
+.tabs button{min-height:44px;border:0;border-radius:999px;background:none;font-weight:800;color:var(--sub)}
+.tabs button[aria-selected=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #0002}
+</style>
+<div class="head"><div><h1>くだもの帳</h1>
+<p class="note">食べた果物を記録して、Xでシェア</p></div>
+<div class="hbtns"><span class="tip hide" id="tip">もう一度押すとリセット</span><button type="button" class="reset" id="reset" aria-label="入力をリセット"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button><button type="button" class="info" id="infoBtn" aria-label="使い方とデータの扱い">?</button></div></div>
+<div class="ov hide" id="sv" role="dialog" aria-modal="true" aria-label="画像を保存">
+  <div class="box"><div class="obody"><p class="svn">画像を長押しして「写真に保存」を選んでください。</p><img id="svImg" alt="カード画像"></div>
+  <div class="ofoot"><button type="button" class="btn pri" id="svClose">閉じる</button></div></div>
+</div>
+<div class="ov hide" id="tm" role="dialog" aria-modal="true" aria-labelledby="tmT">
+  <div class="box"><div class="obody" id="tmBody">
+    <h2 id="tmT">追加タグ</h2>
+    <p class="note">「〇〇会」など、投稿にいつも付けたいタグを登録できます。この端末にだけ保存されます。</p>
+    <div class="row2 tmrow"><input type="search" id="tmIn" placeholder="タグ名（#なし）" autocomplete="off" maxlength="30"><button type="button" class="btn sec" id="tmAdd">追加</button></div>
+    <ul class="tml" id="tmList"></ul>
+  </div><div class="ofoot"><button type="button" class="btn pri" id="tmClose">閉じる</button></div></div>
+</div>
+<div class="toast hide" id="toast" role="status"></div>
+<div class="ov hide" id="ov" role="dialog" aria-modal="true" aria-labelledby="ovT">
+  <div class="box">
+    <div class="obody" id="obody">
+    <h2 id="ovT">使い方とデータの扱い</h2>
+    <h3>データについて</h3>
+    <ul>
+      <li>写真や入力した内容は、どこにも送信・保存されません。カード画像はこの端末の中で作ります。</li>
+      <li>写真の位置情報（Exif）は、カード画像には残りません。</li>
+      <li>XのID、追加タグ、ぶら下げ先のポスト、「感想を入れる」などのチェックは、次回も使えるようにこの端末にだけ記憶します。</li>
+    </ul>
+    <h3>投稿する</h3>
+    <ul>
+      <li>品種・商品名は、売られていた名前で検索してください。見つからない名前もそのまま使えます。</li>
+      <li>「Xに投稿」を押すと、画像を渡せる環境では共有シートが開くのでXを選んでください。本文が入っていない時は貼り付けてください（自動でコピーしてあります）。画像を渡せない環境では、本文だけでXの投稿画面が開きます。</li>
+      <li>感想が長い時、本文にはXの文字数制限で途中まで入ります。画像には全文が入ります。</li>
+      <li>「〇〇会」などの追加タグは、本文の上のタグをタップすると付ける・外すを切り替えられます。「編集」から登録・削除ができます。</li>
+      <li>「ポストにぶら下げる」をオンにしてポストのURLを貼ると、そのポストへの返信として投稿します。返信では画像を自動で付けられないので、「画像を保存」した画像を投稿画面で添付してください。</li>
+    </ul>
+    <h3>見る</h3>
+    <ul>
+      <li>投稿はハッシュタグで探します。「りんご（すべて）」のように種類だけでも、品種や商品名でも絞り込めます。</li>
+    </ul>
+    </div>
+    <div class="ofoot"><button type="button" class="btn pri" id="ovClose">閉じる</button></div>
+  </div>
+</div>
+<div class="tabs" role="tablist">
+  <button role="tab" id="tPost" aria-selected="true">投稿する</button>
+  <button role="tab" id="tView" aria-selected="false">見る</button>
+</div>
+
+<style>
+.prev img{display:block;width:100%;height:auto;background:var(--line);border:1px solid #e6d9c8}
+.vh{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+label.btn{cursor:pointer}
+.prev p{margin:6px 2px 0}
+.combo{display:grid;grid-template-columns:4.5em minmax(0,1fr);align-items:center;gap:0 8px;margin-top:8px}.combo .sublab{margin:0;color:var(--ink);font-size:15px}.combo .sug{grid-column:1/-1}.sublab{display:block;font-size:14px;font-weight:700;color:var(--sub);margin-bottom:4px}
+.f{margin-top:18px}
+.f>label:not(.btn):not(.chk),.lab{display:block;font-weight:800;font-size:15px;margin-bottom:6px}
+input[type=search],textarea{width:100%;min-height:48px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);padding:8px 12px}
+textarea{min-height:170px;resize:vertical;line-height:1.6}
+input[type=date]{display:block;width:100%;min-height:48px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);padding:8px 12px;-webkit-appearance:none;appearance:none;text-align:left}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:6px;font-size:15px}
+.chk input{width:22px;height:22px;accent-color:var(--or)}
+.pick{position:relative}
+.pick.edit .cur{display:none}.pick:not(.edit) input,.pick:not(.edit) .sug{display:none}
+.cur{cursor:pointer}.cur .chg{margin-left:auto;color:var(--orD);font-weight:800;font-size:15px;padding-right:6px}
+.cur{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 8px 6px 14px;border-radius:14px;background:var(--card);border:1.5px solid var(--or);margin-bottom:8px}
+.cur b{font-size:19px}.cur small{color:var(--sub);font-size:14px}
+.cur .dot{width:16px;height:16px;border-radius:50%;flex:none}
+#pkCur{border-color:var(--line)}#pkCur .ck{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--gr);color:#fff;font-size:14px;flex:none}
+.cur button{margin-left:auto;min-height:40px;min-width:40px;border:0;border-radius:10px;background:var(--line)}
+.sug{display:grid;gap:2px;max-height:300px;overflow-y:auto;background:var(--card);border-radius:12px;margin-top:4px;box-shadow:0 4px 18px #0002}
+.sug:empty{display:none}
+.sug button{display:flex;align-items:center;gap:10px;text-align:left;min-height:46px;padding:0 14px;border:0;background:none;border-bottom:1px solid var(--line)}
+.sug button small{margin-left:auto;color:var(--sub);font-size:13px;white-space:nowrap}
+.sug .dot{width:12px;height:12px;border-radius:50%;flex:none}
+.sug .none{padding:12px 14px;color:var(--sub);font-size:14px}
+.ax{display:grid;grid-template-columns:6.5em minmax(0,1fr);align-items:center;gap:8px;margin-bottom:8px}
+.ax span{font-size:15px}
+.seg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.seg button{min-height:44px;border:1.5px solid var(--line);border-radius:10px;background:var(--card)}
+.seg button[aria-pressed=true]{background:var(--or);border-color:var(--or);color:#fff;font-weight:800}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{min-height:44px;padding:0 16px;border:1.5px solid var(--line);border-radius:999px;background:var(--card)}
+.chips button[aria-pressed=true]{background:var(--or);border-color:var(--or);color:#fff;font-weight:800}
+pre.txt{white-space:pre-wrap;background:var(--card);border:1.5px dashed var(--line);border-radius:12px;padding:10px 12px;margin:0;font:14px/1.6 inherit;font-family:inherit}
+.act{display:grid;gap:10px;margin-top:18px}
+.btn{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:14px;border:0;font-weight:800;text-decoration:none;text-align:center;padding:0 14px}
+.pri{background:var(--or);color:#fff;font-size:17px}
+.sec{background:var(--card);color:var(--ink);border:1.5px solid var(--line)}
+.msg{font-size:14px;color:var(--orD);min-height:1.5em;margin:4px 2px 0}
+.hide{display:none}
+.head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.info{flex:none;width:44px;height:44px;border-radius:50%;border:1.5px solid var(--line);background:var(--card);font-weight:800;font-size:18px}
+.ov{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;padding:16px}
+.ov.hide{display:none}
+.ov .box{background:var(--card);border-radius:18px;max-width:560px;width:100%;max-height:85vh;display:flex;flex-direction:column;overflow:hidden}
+.obody{overflow-y:auto;padding:20px 18px 8px;-webkit-overflow-scrolling:touch}.ofoot{padding:10px 18px 16px;border-top:1px solid var(--line)}
+.ov h2{font-size:19px;margin:0 0 4px}.ov h3{font-size:15px;margin:16px 0 4px}
+.ov ul{margin:0;padding-left:1.2em;font-size:15px}.ov li{margin:4px 0}
+.ov .btn{width:100%}
+.svn{margin:0 0 10px;font-size:15px}#svImg{display:block;width:100%;height:auto;-webkit-touch-callout:default;user-select:auto}
+.btn.on{gap:8px}.btn.on .ck{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--gr);color:#fff;font-size:14px}
+.empty{margin:0;padding:28px 16px;text-align:center;color:var(--sub);border:1.5px dashed var(--line);border-radius:14px}
+.hbtns{display:flex;gap:8px;flex:none}.reset{display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:50%;border:1.5px solid var(--line);background:var(--card);color:var(--ink)}.reset.arm{color:#fff;background:#c0392b;border-color:#c0392b}
+.hbtns{position:relative}.tip{position:absolute;right:52px;top:50px;white-space:nowrap;background:#2a1d12;color:#fff;font-size:13px;padding:6px 10px;border-radius:8px;z-index:5}
+.btn.mini.done{gap:8px}.btn.mini .ck{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--gr);color:#fff;font-size:13px}
+.f .chk+.chk{margin-top:-2px}
+.chk.opt{display:flex;margin:0 0 6px;font-weight:500}
+.btn.mini{min-height:44px;margin-top:8px;width:100%;font-size:15px}
+.qchips{display:flex;flex-wrap:wrap;gap:8px}.qc{display:inline-flex;align-items:center;gap:2px;min-height:40px;padding:0 4px 0 14px;border-radius:999px;background:var(--card);border:1.5px solid var(--line);font-size:15px}.qc.fixed{padding-right:14px;color:var(--sub)}.qc button{width:36px;height:36px;border:0;background:none;color:var(--sub);font-size:18px;border-radius:50%}
+.ct{margin:2px 0 10px}.tg{min-height:40px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);font-size:15px;color:var(--sub)}.tg[aria-pressed=true]{background:var(--or);border-color:var(--or);color:#fff;font-weight:700}.tg.add{border-style:dashed}
+#rpUrl{width:100%;min-height:48px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);padding:8px 12px}#rpNote:empty{display:none}#rpNote{margin-top:6px}#rpNote.warn{color:#c0392b}
+.tmrow{margin:12px 0 6px}.tmrow input{width:100%;min-height:48px;border:1.5px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--card)}
+.tml{list-style:none;padding:0;margin:8px 0 0}.tml li{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}.tml li span{flex:1;font-weight:700;overflow-wrap:anywhere}.tml li.none{color:var(--sub);border:0}.btn.sm{min-height:40px;padding:0 14px;font-size:14px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:20;background:#2a1d12;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;max-width:90vw}
+.step{font-size:19px;font-weight:800;margin:34px 0 12px;padding-top:22px;border-top:1.5px solid var(--line)}
+</style>
+<section id="pPost">
+  <div class="f"><span class="lab">写真</span>
+    <label class="btn sec" for="ph" id="phLbl">写真を選ぶ</label>
+    <button type="button" class="hide" id="phDel"></button>
+    <input type="file" id="ph" accept="image/*" class="vh">
+  </div>
+
+  <div class="f"><span class="lab">果物の名前</span>
+    <div class="combo"><label for="bIn" class="sublab">商品名</label><input type="search" id="bIn" placeholder="商品名" autocomplete="off" maxlength="20"><div class="sug" id="bSug" role="listbox"></div></div>
+    <div class="combo"><label for="vIn" class="sublab">品種名</label><input type="search" id="vIn" placeholder="品種名" autocomplete="off" maxlength="20"><div class="sug" id="vSug" role="listbox"></div></div>
+  </div>
+
+  <div class="f"><label for="cm">感想</label>
+    <textarea id="cm" maxlength="300"></textarea>
+    <p class="note" id="cmCount"></p>
+  </div>
+  <div class="f"><span class="lab">評価</span><div id="axes"></div></div>
+  <div class="f"><label for="dt">食べた日</label><input type="date" id="dt"></div>
+
+  <h2 class="step">カード</h2>
+  <p class="empty" id="empty">果物の名前を選ぶと、ここにカードができます。</p>
+  <div id="done" class="hide">
+  <label class="chk opt"><input type="checkbox" id="axIn" checked>評価軸ごとの点数を入れる</label>
+  <div class="prev">
+    <img id="cardImg" alt="評価カードのプレビュー">
+    <button class="btn sec mini" id="save">画像を保存</button>
+  </div>
+  <div class="f"><span class="lab">投稿される本文</span>
+    <label class="chk opt"><input type="checkbox" id="cmIn" checked>感想を入れる</label>
+    <div class="qchips ct" id="ctags"></div>
+    <pre class="txt" id="txt"></pre>
+    <button class="btn sec mini" id="copy">本文をコピー</button></div>
+
+  <div class="f"><label class="chk opt"><input type="checkbox" id="rpOn">ポストにぶら下げる（返信）</label>
+    <div id="rpBox" class="hide"><input type="search" id="rpUrl" placeholder="ぶら下げる先のポストのURL" autocomplete="off" inputmode="url"></div>
+    <p class="note" id="rpNote"></p>
+  </div>
+  <div class="act">
+    <a class="btn pri" id="share" href="#" target="_blank" rel="noopener">Xに投稿</a>
+  </div>
+  <p class="msg" id="msg" role="status"></p>
+  </div>
+</section>
+
+<section id="pView" class="hide">
+  <div class="f"><label for="xid">あなたのXのID（@なし）</label><input type="search" id="xid" autocomplete="off" autocapitalize="off" placeholder="例：my_id"></div>
+  <div class="f"><span class="lab">だれの投稿</span><div class="chips" id="who"><button aria-pressed="true" data-v="all">みんな</button><button aria-pressed="false" data-v="me">自分だけ</button></div></div>
+  <div class="f"><span class="lab">果物・品種</span>
+    <div class="pick edit" id="vk">
+      <div class="cur" id="vkCur" role="button" tabindex="0" aria-label="絞り込みを変更"></div>
+      <input type="search" id="vkIn" placeholder="すべての果物（種類や品種で絞り込み）" autocomplete="off">
+      <div class="sug" id="vkSug" role="listbox"></div>
+    </div>
+  </div>
+  <div class="f"><span class="lab">検索条件</span><div class="qchips" id="q"></div></div>
+  <div class="act"><a class="btn pri" id="search" href="#" target="_blank" rel="noopener">Xで検索する</a></div>
+  <p class="msg" id="vmsg" role="status"></p>
+</section>
+</div>
+
+<canvas id="cv" width="1080" height="1080" hidden></canvas>
+
+<script>
+{
+// ===== 設定（タグ名は一度決めたら変えない。表示名とは別に管理） =====
+const SERVICE_TAG='くだもの帳';
+const AX_EAT=['甘さ','酸味','香り','食感'];
+// 種類 = 同じ評価軸で比べられる単位
+// 品種リスト: "品種名:よみ>銘柄名:よみ>銘柄名2:よみ" をカンマ区切り（よみはかな表記の名前なら省略可）
+const TYPES=[
+ {name:'柑橘',yomi:'かんきつ みかん',color:'#f39a1e',axes:AX_EAT,list:'温州みかん:うんしゅうみかん>有田みかん:ありだみかん>三ヶ日みかん:みっかびみかん,せとか,愛媛果試第28号:えひめかしだい28ごう>紅まどんな:べにまどんな,甘平:かんぺい>愛媛Queenスプラッシュ:えひめくいーんすぷらっしゅ,不知火:しらぬい>デコポン,はるみ,清見:きよみ,伊予柑:いよかん,ポンカン,天草:あまくさ,南津海:なつみ,津之輝:つのかがやき,はれひめ,媛小春:ひめこはる,日向夏:ひゅうがなつ,文旦:ぶんたん>土佐文旦:とさぶんたん,八朔:はっさく,甘夏:あまなつ,河内晩柑:かわちばんかん,ブラッドオレンジ'},
+ {name:'香酸柑橘',yomi:'こうさんかんきつ れもん ゆず',color:'#e6c619',axes:['香り','酸味','果汁の多さ','苦み'],list:'レモン,ゆず:柚子,すだち:酢橘,かぼす,シークワーサー,ライム'},
+ {name:'りんご',yomi:'林檎',color:'#d8343a',axes:AX_EAT,list:'ふじ>サンふじ,つがる,王林:おうりん,ジョナゴールド,紅玉:こうぎょく,シナノスイート,シナノゴールド,シナノリップ,秋映:あきばえ,世界一:せかいいち,陸奥:むつ,北斗:ほくと,トキ,ぐんま名月:ぐんまめいげつ,千秋:せんしゅう,星の金貨:ほしのきんか,金星:きんせい,こうとく,はるか'},
+ {name:'いちご',yomi:'苺 イチゴ',color:'#e5304f',axes:AX_EAT,list:'福岡S6号:ふくおかえすろくごう>あまおう,とちおとめ,とちあいか,スカイベリー,紅ほっぺ:べにほっぺ,さがほのか,いちごさん,ゆめのか,章姫:あきひめ,やよいひめ,ゆうべに,恋みのり:こいみのり,古都華:ことか,淡雪:あわゆき,きらぴ香:きらぴか,女峰:にょほう,さちのか,よつぼし,ベリーツ,もういっこ'},
+ {name:'ぶどう',yomi:'葡萄',color:'#6a3d8f',axes:AX_EAT,list:'シャインマスカット,巨峰:きょほう,ピオーネ,デラウェア,ナガノパープル,クイーンルージュ,藤稔:ふじみのり,安芸クイーン:あきくいーん,ロザリオビアンコ,甲斐路:かいじ,マスカット・オブ・アレキサンドリア,瀬戸ジャイアンツ:せとじゃいあんつ,スチューベン,キャンベルアーリー,甲州:こうしゅう,ゴルビー'},
+ {name:'もも',yomi:'桃 モモ',color:'#f19a8e',axes:AX_EAT,list:'白鳳:はくほう,日川白鳳:ひかわはくほう,白桃:はくとう,川中島白桃:かわなかじまはくとう,清水白桃:しみずはくとう,浅間白桃:あさまはくとう,一宮白桃:いちのみやはくとう,あかつき,なつっこ,まどか,ゆうぞら,黄金桃:おうごんとう,蟠桃:ばんとう'},
+ {name:'なし',yomi:'梨 ナシ',color:'#c9a646',axes:AX_EAT,list:'幸水:こうすい,豊水:ほうすい,新高:にいたか,二十世紀:にじっせいき,あきづき,南水:なんすい,かおり,甘太:かんた,王秋:おうしゅう,新甘泉:しんかんせん,ラ・フランス,ル・レクチエ'},
+ {name:'メロン',yomi:'',color:'#7fb346',axes:AX_EAT,list:'夕張キング:ゆうばりきんぐ>夕張メロン:ゆうばりめろん,マスクメロン,アールスメロン,クインシーメロン,アンデスメロン,タカミメロン,肥後グリーン:ひごぐりーん,らいでんメロン,プリンスメロン,イバラキング,ルピアレッド'},
+ {name:'柿',yomi:'かき カキ',color:'#e8731c',axes:AX_EAT,list:'富有:ふゆう,次郎:じろう,平核無:ひらたねなし,刀根早生:とねわせ,太秋:たいしゅう,市田柿:いちだがき,あんぽ柿:あんぽがき,西条柿:さいじょうがき,筆柿:ふでがき'},
+ {name:'さくらんぼ',yomi:'桜桃 サクランボ',color:'#c21f3a',axes:AX_EAT,list:'佐藤錦:さとうにしき,紅秀峰:べにしゅうほう,紅さやか:べにさやか,南陽:なんよう,高砂:たかさご,やまがた紅王:やまがたべにおう,アメリカンチェリー'},
+ {name:'マンゴー',yomi:'',color:'#f2b225',axes:AX_EAT,list:'アーウィン>太陽のタマゴ:たいようのたまご>アップルマンゴー,キーツ,ペリカンマンゴー,アルフォンソ'},
+ {name:'キウイ',yomi:'キウイフルーツ',color:'#8a9a2b',axes:AX_EAT,list:'ヘイワード,ゴールドキウイ,レインボーレッド,香緑:こうりょく'},
+ {name:'すいか',yomi:'西瓜 スイカ',color:'#2f8f4e',axes:AX_EAT,list:'大玉すいか:おおだますいか,小玉すいか:こだますいか,尾花沢すいか:おばなざわすいか,黒部すいか:くろべすいか,でんすけすいか'}
+];
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tagOf=s=>s.replace(/[^\p{L}\p{N}_]/gu,'');               // タグに使えない文字（・や空白）を除く
+const norm=s=>s.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60)).replace(/[\s・ー]/g,'');
+
+// 検索用の候補: 種類だけ（品種不明）／品種／銘柄（品種にひもづく）
+const ITEMS=[];
+TYPES.forEach(t=>{
+  t.tag=tagOf(t.name);
+  const seg=(...a)=>a.join(' ').split(/\s+/).filter(Boolean).map(norm);   // 名前・よみを語ごとに
+  const tk=seg(t.name,t.yomi);
+  ITEMS.push({t,v:null,b:null,own:tk,key:tk.join('|')});
+  t.list.split(',').forEach(s=>{
+    const [vs,...bs]=s.split('>'),[vn,vy='']=vs.split(':'),v={name:vn,tag:tagOf(vn)},vk=seg(vn,vy);
+    ITEMS.push({t,v,b:null,own:vk,key:vk.concat(tk).join('|')});
+    bs.forEach(x=>{const [bn,by='']=x.split(':'),bk=seg(bn,by);ITEMS.push({t,v,b:{name:bn,tag:tagOf(bn)},own:bk,key:bk.concat(vk,tk).join('|')})});
+  });
+});
+const big=i=>i.b?i.b.name:i.v?i.v.name:i.t.name;                     // 人が認識する名前（銘柄＞品種＞種類）
+const sub=i=>i.b?`${i.t.name}・${i.v.name}`:i.v?i.t.name:'';          // 添える情報
+const itemTags=i=>[i.t.tag].concat(i.v?[i.v.tag]:[],i.b?[i.b.tag]:[]);
+
+// ----- タブ -----
+function tab(v){$('tPost').setAttribute('aria-selected',!v);$('tView').setAttribute('aria-selected',v);$('pPost').classList.toggle('hide',v);$('pView').classList.toggle('hide',!v)}
+$('tPost').onclick=()=>tab(false);$('tView').onclick=()=>tab(true);
+
+// ----- 検索して選ぶ部品 -----
+function picker(p,{none,onPick,get,free}){
+  const inp=$(p+'In'),sug=$(p+'Sug'),box=$(p),cur=$(p+'Cur');
+  const open=()=>{box.classList.add('edit');inp.value='';inp.focus();show()};
+  const close=()=>{sug.innerHTML='';if(get())box.classList.remove('edit')};
+  cur.addEventListener('click',e=>{if(!e.target.closest('[data-clear]'))open()});
+  cur.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}});
+  inp.addEventListener('keydown',e=>{if(e.key==='Escape'){inp.value='';close()}});
+  let more=false;
+  function show(){
+    const q=norm(inp.value);
+    let r;
+    if(!q){sug.innerHTML='';return}
+    else{
+      r=ITEMS.filter(i=>i.key.includes(q));
+      const sc=i=>i.own.some(x=>x.startsWith(q))?2:i.own.some(x=>x.includes(q))?1:0;   // 自分の名前で前方一致＞部分一致＞種類で一致
+      r.sort((a,b)=>sc(b)-sc(a));
+    }
+    r=r.slice(0,40);
+    const raw=inp.value.trim();
+    sug.innerHTML=r.map(i=>`<button type="button" role="option" data-i="${ITEMS.indexOf(i)}"><span class="dot" style="background:${i.t.color}"></span>${esc(i.v?big(i):i.t.name+none)}<small>${esc(i.v?sub(i):'種類だけ')}</small></button>`).join('')
+      +(free&&raw&&r.length&&!more?`<button type="button" data-more="1"><span class="dot" style="background:var(--line)"></span>「${esc(raw)}」をそのまま使う<small>見つからない時</small></button>`
+       :free&&raw?`<div class="none">「${esc(raw)}」をそのまま使う：種類を選んでください</div>`+ITEMS.filter(i=>!i.v).map(i=>`<button type="button" data-i="${ITEMS.indexOf(i)}" data-free="1"><span class="dot" style="background:${i.t.color}"></span>${esc(raw)}<small>${esc(i.t.name)}</small></button>`).join('')
+        :(r.length?'':'<div class="none">見つかりません</div>'));
+  }
+  inp.addEventListener('input',()=>{more=false;show()});inp.addEventListener('focus',show);
+  sug.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.more){more=true;show();return}onPick(ITEMS[+b.dataset.i],b.dataset.free?inp.value.trim():'');inp.value='';inp.blur();close()});
+  document.addEventListener('click',e=>{if(e.target.isConnected&&!box.contains(e.target))close()});
+}
+function curHTML(i,clear){return i?`<span class="dot" style="background:${i.t.color}"></span><b>${esc(big(i))}</b><small>${esc(i.v?sub(i):'すべての品種')}</small>${clear?'<button type="button" data-clear aria-label="解除">×</button>':''}`:'<small>すべての果物</small>'}
+
+// ----- 投稿 -----
+// 種類 t / 品種 v / 商品名 b を別々に持つ。v・b は {name,tag}（free:true は自由入力、of はリストの商品名がひもづく品種名）
+const st={t:null,v:null,b:null,sc:{},total:4};
+const AX=()=>st.t?st.t.axes:AX_EAT;
+const resetSc=()=>{st.sc={};AX().forEach(a=>st.sc[a]=3)};resetSc();
+const pName=()=>(st.b||st.v||st.t).name;                                   // カードの大きな名前（商品名＞品種名＞種類）
+const pSub=()=>st.b?(st.v?st.v.name:''):(st.v?'':'品種不明');               // 添える情報（種類名は出さない）
+let file=null;
+const setT=t=>{const ch=t!==st.t;st.t=t;if(ch)resetSc()};
+function pickItem(i){
+  setT(i.t);
+  if(i.b){st.v=i.v;st.b={...i.b,of:i.v.name}}
+  else{st.v=i.v;if(st.b&&st.b.of&&(!i.v||st.b.of!==i.v.name))st.b=null}   // 品種を変えたら、ひもづかない商品名は外す
+}
+function pickFree(f,name,t){
+  setT(t);const o={name,tag:tagOf(name),free:true};
+  if(f==='b')st.b=o;else{st.v=o;if(st.b&&st.b.of)st.b=null}
+}
+// 商品名・品種名の2つの欄。どちらからでも全体を検索でき、見つからなければそのまま入力できる
+function combo(f){
+  const inp=$(f+'In'),sug=$(f+'Sug');
+  const val=()=>(f==='b'?st.b:st.v)?.name||'';
+  function show(){
+    const q=norm(inp.value),raw=inp.value.trim().slice(0,20);
+    if(!q){sug.innerHTML='';return}
+    const sc=i=>i.own.some(x=>x.startsWith(q))?2:i.own.some(x=>x.includes(q))?1:0;
+    const r=ITEMS.filter(i=>i.key.includes(q)&&(f==='b'?true:!i.b)).sort((a,b)=>sc(b)-sc(a)).slice(0,30);
+    const fr=st.t?[st.t]:TYPES;                                             // 自由入力の種類（決まっていればそれだけ）
+    sug.innerHTML=r.map(i=>`<button type="button" data-i="${ITEMS.indexOf(i)}"><span class="dot" style="background:${i.t.color}"></span>${esc(i.v?big(i):i.t.name+'（品種不明）')}<small>${esc(i.v?sub(i):'種類だけ')}</small></button>`).join('')
+      +(raw&&raw!==val()?(!st.t&&r.length&&!more?`<button type="button" data-more="1"><span class="dot" style="background:var(--line)"></span>「${esc(raw)}」をそのまま使う<small>見つからない時</small></button>`
+       :(st.t?'':`<div class="none">「${esc(raw)}」をそのまま使う：種類を選んでください</div>`)+fr.map(t=>`<button type="button" data-t="${TYPES.indexOf(t)}"><span class="dot" style="background:${t.color}"></span>「${esc(raw)}」をそのまま使う<small>${esc(t.name)}</small></button>`).join('')):'');
+  }
+  let more=false,picked=false;
+  inp.addEventListener('input',()=>{more=false;show()});inp.addEventListener('focus',show);
+  sug.addEventListener('click',e=>{
+    const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.more){more=true;show();inp.focus();return}
+    picked=true;
+    if(b.dataset.i)pickItem(ITEMS[+b.dataset.i]);else pickFree(f,inp.value.trim().slice(0,20),TYPES[+b.dataset.t]);
+    sug.innerHTML='';inp.blur();renderPost();
+  });
+  inp.addEventListener('blur',()=>{const v=inp.value.trim().slice(0,20);setTimeout(()=>{   // 離れた時点の入力内容で判断
+    if(picked){picked=false;return}
+    if(document.activeElement===inp)return;
+    if(!v){if(f==='b')st.b=null;else{st.v=null;if(st.b&&st.b.of)st.b=null}}   // 空にしたら外す
+    else if(v!==val()&&st.t)pickFree(f,v,st.t);                                // 種類が決まっていれば、そのまま入力として使う
+    sug.innerHTML='';renderPost();
+  },200)});
+}
+combo('b');combo('v');
+function seg(name,val){return `<div class="seg" data-ax="${esc(name)}">${[1,2,3,4,5].map(n=>`<button type="button" aria-pressed="${n===val}" data-n="${n}" aria-label="${esc(name)} ${n}">${n}</button>`).join('')}</div>`}
+function renderPost(){
+  if(document.activeElement!==$('bIn'))$('bIn').value=st.b?st.b.name:'';
+  if(document.activeElement!==$('vIn'))$('vIn').value=st.v?st.v.name:'';
+  $('axes').innerHTML=AX().map(a=>`<div class="ax"><span>${esc(a)}</span>${seg(a,st.sc[a])}</div>`).join('')+`<div class="ax"><span>総合</span>${seg('総合',st.total)}</div>`;
+  update();
+}
+$('axes').addEventListener('click',e=>{const b=e.target.closest('button[data-n]');if(!b)return;const ax=b.parentElement.dataset.ax,n=+b.dataset.n;if(ax==='総合')st.total=n;else st.sc[ax]=n;renderPost()});
+$('cm').oninput=update;
+
+const stars=n=>'★'.repeat(n)+'☆'.repeat(5-n);
+function tags(){return [SERVICE_TAG,st.t.tag].concat(st.v?[st.v.tag]:[],st.b?[st.b.tag]:[],ctags.filter(x=>x.on).map(x=>x.tag)).filter((x,k,a)=>x&&a.indexOf(x)===k)}
+// 食べた日（初期値は今日、ローカル日付）
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();$('dt').value=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};today();
+const dateStr=()=>{const v=$('dt').value;if(!v)return '';const [y,m,d]=v.split('-');return `${y}/${+m}/${+d}`};
+$('dt').onchange=update;
+// 「感想を入れる」「評価軸ごとの点数を入れる」はこの端末に記憶（リセットしても変えない）
+['cmIn','axIn'].forEach(id=>{try{const v=localStorage.getItem('fr_'+id);if(v!==null)$(id).checked=v==='1'}catch(e){}
+  $(id).onchange=()=>{try{localStorage.setItem('fr_'+id,$(id).checked?'1':'0')}catch(e){}update()}});
+// Xの文字数（日本語などは2、英数字は1で数えて280まで）
+const wlen=s=>{let n=0;for(const ch of s){const c=ch.codePointAt(0);n+=(c<=0x10FF||(c>=0x2000&&c<=0x200D)||(c>=0x2010&&c<=0x201F)||(c>=0x2032&&c<=0x2037))?1:2}return n};
+let cut=false;
+function text(){
+  const d=dateStr(),head=`${d?d+' に':''}${pName()}${pSub()?'（'+pSub()+'）':''}を食べました\n${stars(st.total)}\n`,foot='\n'+tags().map(t=>'#'+t).join(' ');
+  let cm=$('cm').value.trim();cut=false;
+  if(!$('cmIn').checked||!cm)return head+foot;
+  const room=280-wlen(head+foot)-wlen('\n\n')-2;
+  if(wlen(cm)>room){cut=true;let s='';for(const ch of cm){if(wlen(s+ch)>room)break;s+=ch}cm=s+'…'}
+  return head+'\n'+cm+'\n'+foot;
+}
+function update(){
+  const ok=!!st.t;
+  $('empty').classList.toggle('hide',ok);$('done').classList.toggle('hide',!ok);
+  if(!ok){$('cmCount').textContent=`${$('cm').value.length}/300字`;return}
+  const t=text();$('txt').textContent=t;
+  $('cmCount').textContent=`${$('cm').value.length}/300字`+(cut?'　※本文にはXの文字数制限で途中まで入ります（画像には全文）':'');
+  $('share').href='https://x.com/intent/tweet?text='+encodeURIComponent(t)+(replying()?'&in_reply_to='+replyId():'');
+  $('share').textContent=replying()?'Xに投稿（返信）':'Xに投稿';
+  draw();
+}
+
+// ----- カード画像（端末内で生成、保存しない） -----
+function mix(hex,w){const n=parseInt(hex.slice(1),16),r=n>>16,g=n>>8&255,b=n&255,f=x=>Math.round(x+(255-x)*w);return `rgb(${f(r)},${f(g)},${f(b)})`}
+function rr(x,y,w,h,r,c){c.beginPath();c.roundRect(x,y,w,h,r);c.fill()}
+function fit(c,s,max,size,F){let z=size;do{c.font=`800 ${z}px ${F}`}while(c.measureText(s).width>max&&(z-=4)>36);return z}
+let photo=null;
+$('ph').onchange=e=>{
+  const f=e.target.files&&e.target.files[0];if(!f)return;
+  const im=new Image();
+  im.onload=()=>{if(photo)URL.revokeObjectURL(photo.src);photo=im;$('phLbl').classList.add('on');$('phLbl').innerHTML='<span class="ck">✓</span>写真を選択済み';draw()};
+  im.onerror=()=>msg('この写真は読み込めませんでした');
+  im.src=URL.createObjectURL(f);
+};
+$('phDel').onclick=()=>{if(photo)URL.revokeObjectURL(photo.src);photo=null;$('ph').value='';$('phDel').classList.add('hide');$('phLbl').classList.remove('on');$('phLbl').textContent='写真を選ぶ';draw()};
+function lines(c,s,w){const out=[];for(const para of s.split('\n')){let line='';for(const ch of para){if(c.measureText(line+ch).width>w){out.push(line);line=ch}else line+=ch}out.push(line)}return out}
+function draw(){
+  if(!st.t)return;
+  // 1色の背景に、名前・品種・総合 → 写真 → 感想 → 評価軸 → タグと日付。すべて同じ左右の余白にそろえる
+  const cv=$('cv'),col=st.t.color,F='"M PLUS Rounded 1c","Hiragino Maru Gothic ProN",sans-serif',X=80,W=920,R=1000;
+  let c=cv.getContext('2d');
+  const SUBC='#6b5646';                                // 文字色は2段階: 名前と感想は濃い色、その他はこの茶色
+  const cm=$('cm').value.trim(),d=dateStr(),showAx=$('axIn').checked,n=AX().length,sb=pSub(),LH=62;
+  c.font=`500 40px ${F}`;const L=cm?lines(c,cm,W):[];
+  const yName=150,ySub=206,yStars=(sb?ySub:yName)+76,yHead=yStars;
+  const yPh=yHead+44,PS=W;                           // 写真は文字と同じ幅・ほんの少し角丸
+  const yTop=photo?yPh+PS:yHead;                       // ここから下が評価と感想
+  const yC0=yTop+(photo?96:92),yCEnd=L.length?yC0+(L.length-1)*LH:yTop;
+  const yBars=L.length?yCEnd+96:yTop+(photo?64:60),yBarsEnd=yBars+(n-1)*80+32;
+  const yEnd=showAx?yBarsEnd:yCEnd;
+  const yTag=yEnd+(showAx?90:L.length?100:90),H=yTag+80;
+  cv.height=H;c=cv.getContext('2d');
+  c.fillStyle=mix(col,.93);c.fillRect(0,0,1080,H);                // 背景は果物の色をごく薄く
+  // 名前
+  c.fillStyle='#2a1d12';fit(c,pName(),W,84,F);c.fillText(pName(),X,yName);
+  if(sb){c.fillStyle=SUBC;c.font=`500 34px ${F}`;c.fillText(sb,X+2,ySub)}
+  c.fillStyle=mix(col,.18);c.font=`800 54px ${F}`;c.fillText(stars(st.total),X,yStars);
+  // 写真
+  if(photo){
+    const w=photo.naturalWidth,h=photo.naturalHeight,s=Math.max(PS/w,PS/h),dw=w*s,dh=h*s;
+    c.save();c.beginPath();c.roundRect(X,yPh,PS,PS,16);c.clip();
+    c.drawImage(photo,X+(PS-dw)/2,yPh+(PS-dh)/2,dw,dh);c.restore();
+  }
+  // 評価軸
+  if(showAx){
+    AX().forEach((a,k)=>{
+      const y=yBars+k*80;
+      c.fillStyle=SUBC;c.font=`500 34px ${F}`;c.fillText(a,X,y+28);
+      c.fillStyle=mix(col,.84);rr(380,y,540,32,16,c);
+      c.fillStyle=mix(col,.35);rr(380,y,540*st.sc[a]/5,32,16,c);
+      c.fillStyle=SUBC;c.font=`800 36px ${F}`;c.textAlign='right';c.fillText(st.sc[a],R,y+30);c.textAlign='left';
+    });
+    if(L.length){c.fillStyle='rgba(42,29,18,.12)';c.fillRect(X,yCEnd+40,W,3)}
+  }
+  // 感想
+  if(L.length){
+    c.fillStyle='#2a1d12';c.font=`500 40px ${F}`;
+    L.forEach((t,k)=>c.fillText(t,X,yC0+k*LH));
+  }
+  // タグ（左下）と日付（右下）
+  c.fillStyle=SUBC;c.font=`500 30px ${F}`;c.fillText('#'+SERVICE_TAG,X,yTag);
+  if(d){c.fillStyle=SUBC;c.font=`500 34px ${F}`;c.textAlign='right';c.fillText(d,R,yTag);c.textAlign='left'}
+  cv.toBlob(b=>{if(!b)return;file=new File([b],'review.png',{type:'image/png'});const u=URL.createObjectURL(b),img=$('cardImg'),old=img.src;img.src=u;if(old.startsWith('blob:'))URL.revokeObjectURL(old)},'image/png');
+}
+
+// ----- 共有 -----
+function msg(s){$('msg').textContent=s}
+// 本文をコピー: 結果はボタン自身に2秒だけ表示
+let cpT=0;
+function cpDone(ok){const b=$('copy');b.classList.toggle('done',ok);b.innerHTML=ok?'<span class="ck">✓</span>コピーしました':'コピーできませんでした';clearTimeout(cpT);cpT=setTimeout(()=>{b.classList.remove('done');b.textContent='本文をコピー'},2000)}
+$('copy').onclick=()=>{try{navigator.clipboard.writeText(text()).then(()=>cpDone(true),()=>cpDone(false))}catch(e){cpDone(false)}};
+// Xに投稿: 画像を渡せる環境なら共有シート（画像＋本文）、できなければXの投稿画面を本文だけで開く（リンクの通常動作）
+$('share').onclick=e=>{
+  const t=text();
+  try{navigator.clipboard.writeText(t).catch(()=>{})}catch(err){}  // 本文が落ちた時の保険
+  if(replying()){msg('返信として投稿画面を開きます。画像は「画像を保存」してから添付してください');return}   // 返信は共有シートでは指定できないのでリンクで開く
+  if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
+    e.preventDefault();
+    navigator.share({files:[file],text:t}).then(()=>msg('本文が入っていなければ貼り付けてください（コピー済み）')).catch(err=>{if(err.name!=='AbortError')msg('共有できませんでした：'+err.message)});
+  }else msg('画像は添付されません。必要なら「画像を保存」してから投稿画面で添付してください');
+};
+
+// ===== 独自タグ（〇〇会など）: この端末に保存 =====
+const LS={get:(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let ctags=LS.get('fr_ctags',[]);                                  // [{tag,on}]
+const saveCt=()=>LS.set('fr_ctags',ctags);
+function addTag(raw,on=true){
+  const t=tagOf(String(raw).replace(/^#/,'')).slice(0,30);if(!t)return null;
+  const f=ctags.find(x=>x.tag===t);if(f){f.on=on||f.on}else ctags.push({tag:t,on});
+  saveCt();return t;
+}
+function renderCt(){
+  $('ctags').innerHTML=ctags.map((x,k)=>`<button type="button" class="tg" data-k="${k}" aria-pressed="${x.on}">#${esc(x.tag)}</button>`).join('')+`<button type="button" class="tg add" id="ctManage">${ctags.length?'編集':'＋ タグを追加'}</button>`;
+}
+$('ctags').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.id==='ctManage'){openTm();return}
+  const x=ctags[+b.dataset.k];x.on=!x.on;saveCt();renderCt();update();
+});
+// タグの管理（追加・削除）
+function renderTm(){
+  $('tmList').innerHTML=ctags.length?ctags.map((x,k)=>`<li><span>#${esc(x.tag)}</span><button type="button" class="btn sec sm" data-del="${k}">削除</button></li>`).join(''):'<li class="none">まだタグはありません</li>';
+}
+function openTm(){renderTm();$('tm').classList.remove('hide');$('tmBody').scrollTop=0}
+$('tmClose').onclick=()=>{$('tm').classList.add('hide');renderCt();update()};
+$('tmAdd').onclick=()=>{const t=addTag($('tmIn').value);if(t){$('tmIn').value='';renderTm()}};
+$('tmIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('tmAdd').click()}});
+$('tmList').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.del){ctags.splice(+b.dataset.del,1);saveCt();renderTm();return}
+});
+// URLに ?tag=〇〇会 が付いていたら取り込み、URLから消す
+{
+  let got=[];
+  try{const p=new URLSearchParams(location.search);p.getAll('tag').forEach(v=>v.split(',').forEach(s=>{const t=addTag(s);if(t)got.push(t)}))}catch(e){}
+  if(got.length){
+    toast(`タグ ${got.map(t=>'#'+t).join(' ')} を追加しました`);
+    try{history.replaceState(null,'',location.pathname+location.hash)}catch(e){}
+  }
+}
+
+// ===== 返信先（ぶら下げる先のポスト）: この端末に保存 =====
+let reply=LS.get('fr_reply',{on:false,url:''});
+const replyId=()=>{const m=(reply.url||'').match(/status(?:es)?\/(\d{5,25})/)||(reply.url||'').match(/^\s*(\d{5,25})\s*$/);return m?m[1]:''};
+function renderReply(){
+  $('rpOn').checked=reply.on;$('rpBox').classList.toggle('hide',!reply.on);
+  if(document.activeElement!==$('rpUrl'))$('rpUrl').value=reply.url||'';
+  const id=replyId();
+  $('rpNote').textContent=!reply.on?'':!reply.url?'ぶら下げたいポストのURLを貼り付けてください':!id?'ポストのURLとして読み取れませんでした':'返信では画像を自動で付けられません。「画像を保存」した画像を、投稿画面で添付してください。';
+  $('rpNote').classList.toggle('warn',reply.on&&!!reply.url&&!id);
+}
+$('rpOn').onchange=()=>{reply.on=$('rpOn').checked;LS.set('fr_reply',reply);renderReply();update()};
+$('rpUrl').oninput=()=>{reply.url=$('rpUrl').value.trim();LS.set('fr_reply',reply);renderReply();update()};
+const replying=()=>reply.on&&!!replyId();
+function toast(s){const t=$('toast');t.textContent=s;t.classList.remove('hide');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.add('hide'),3500)}
+renderCt();renderReply();
+
+// ----- 閲覧（検索URLを組み立てる） -----
+let who='all',vItem=null,off=new Set();   // off: 検索条件から外したタグ
+picker('vk',{none:'（すべて）',get:()=>vItem,onPick:i=>{vItem=i;off.clear();renderView()}});
+$('vkCur').addEventListener('click',e=>{if(e.target.closest('[data-clear]')){vItem=null;off.clear();$('vk').classList.add('edit');renderView()}});
+try{$('xid').value=localStorage.getItem('fr_xid')||''}catch(e){}
+$('q').addEventListener('click',e=>{const b=e.target.closest('[data-off]');if(!b)return;const p=b.dataset.off;if(p.startsWith('from:')){who='all';[...$('who').children].forEach(x=>x.setAttribute('aria-pressed',x.dataset.v==='all'))}else off.add(p);renderView()});
+$('who').onclick=e=>{const b=e.target.closest('button');if(!b)return;who=b.dataset.v;[...$('who').children].forEach(x=>x.setAttribute('aria-pressed',x===b));renderView()};
+$('xid').oninput=()=>{try{localStorage.setItem('fr_xid',$('xid').value.trim().replace(/^@/,''))}catch(e){}renderView()};
+function renderView(){
+  $('vkCur').innerHTML=curHTML(vItem,true);
+  const id=$('xid').value.trim().replace(/^@/,'');
+  const parts=[];   // [表示, 外せるか]
+  if(who==='me'&&id)parts.push(['from:'+id,true]);
+  parts.push(['#'+SERVICE_TAG,false]);                                    // サービスのタグは外せない（無関係な投稿が混ざるため）
+  if(vItem)itemTags(vItem).forEach(t=>parts.push(['#'+t,true]));
+  const on=parts.filter(([p])=>!off.has(p));
+  $('q').innerHTML=on.map(([p,rm])=>`<span class="qc${rm?'':' fixed'}">${esc(p)}${rm?`<button type="button" data-off="${esc(p)}" aria-label="${esc(p)}を外す">×</button>`:''}</span>`).join('');
+  const q=on.map(([p])=>p).join(' ');
+  $('vmsg').textContent=(who==='me'&&!id)?'「自分だけ」を使うにはXのIDを入れてください':'';
+  $('search').href='https://x.com/search?q='+encodeURIComponent(q)+'&f=live';
+}
+
+$('infoBtn').onclick=()=>{$('ov').classList.remove('hide');$('obody').scrollTop=0;$('ovClose').focus({preventScroll:true})};   // 開いた時は一番上から
+$('ovClose').onclick=()=>$('ov').classList.add('hide');
+$('ov').addEventListener('click',e=>{if(e.target===$('ov'))$('ov').classList.add('hide')});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('ov').classList.add('hide');$('sv').classList.add('hide')}});
+// 画像を保存: 共有シートが使えれば画像だけを渡す（iPhoneでは「画像を保存」で写真に入る）。使えなければ長押し用に大きく表示
+$('save').onclick=()=>{
+  if(file&&navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file]}).catch(e=>{if(e.name!=='AbortError')openSave()});return}
+  openSave();
+};
+function openSave(){$('svImg').src=$('cv').toDataURL('image/png');$('sv').classList.remove('hide')}
+$('svClose').onclick=()=>$('sv').classList.add('hide');
+$('sv').addEventListener('click',e=>{if(e.target===$('sv'))$('sv').classList.add('hide')});
+// 入力をリセット（誤操作を防ぐため、2回押しで実行）
+let armT=0;
+$('reset').onclick=()=>{
+  const b=$('reset');
+  if(!b.classList.contains('arm')){b.classList.add('arm');$('tip').classList.remove('hide');b.setAttribute('aria-label','もう一度押すとリセット');clearTimeout(armT);armT=setTimeout(()=>{b.classList.remove('arm');$('tip').classList.add('hide');b.setAttribute('aria-label','入力をリセット')},3000);return}
+  clearTimeout(armT);b.classList.remove('arm');$('tip').classList.add('hide');b.setAttribute('aria-label','入力をリセット');
+  if(photo)URL.revokeObjectURL(photo.src);photo=null;$('ph').value='';$('phLbl').classList.remove('on');$('phLbl').textContent='写真を選ぶ';
+  st.t=null;st.v=null;st.b=null;st.total=4;resetSc();
+  $('bIn').value='';$('vIn').value='';$('bSug').innerHTML='';$('vSug').innerHTML='';
+  $('cm').value='';today();msg('');
+  renderPost();window.scrollTo({top:0,behavior:'smooth'});
+};
+renderPost();renderView();
+if(document.fonts)document.fonts.ready.then(draw);
+}
+</script>
+</body>
+</html>
